@@ -6,7 +6,7 @@ def input_vOTU_clustering(wildcards):
 	if (not NANOPORE_ONLY) & (not ISOLATES):
 		input_list.extend(expand(dirs_dict["VIRAL_DIR"]+ "/{sample}_" + VIRAL_CONTIGS_BASE + ".{{sampling}}.fasta",sample=SAMPLES))
 	if NANOPORE:
-		input_list.extend(expand(dirs_dict["VIRAL_DIR"]+ "/{sample}_"+ LONG_ASSEMBLER + "_" + VIRAL_CONTIGS_BASE + ".{{sampling}}.fasta", sample=NANOPORE_SAMPLES))
+		input_list.extend(expand(dirs_dict["VIRAL_DIR"]+ "/{sample}_long_" + VIRAL_CONTIGS_BASE + ".{{sampling}}.fasta", sample=NANOPORE_SAMPLES))
 	if CROSS_ASSEMBLY:
 		input_list.append(dirs_dict["VIRAL_DIR"]+ "/ALL_" + VIRAL_CONTIGS_BASE + ".{sampling}.fasta")
 	if SUBASSEMBLY:

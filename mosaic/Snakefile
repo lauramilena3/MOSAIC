@@ -6,6 +6,7 @@ import csv
 import json
 import textwrap
 import math
+from types import SimpleNamespace
 from snakemake.common import Mode
 
 #import pandas as pd
@@ -309,6 +310,38 @@ NANOPORE_ONLY=False
 if (len(SAMPLES)==0 ) & (len(NANOPORE_SAMPLES)>0):
 	NANOPORE_ONLY=True
 
+# Nanopore-only assemblies stop at Medaka. Retain the existing two-pass
+# Medaka -> Racon -> Pilon chain for hybrid inputs unless explicitly overridden.
+_medaka_rounds=config.get("medaka_rounds")
+MEDAKA_ROUNDS=int((1 if NANOPORE_ONLY else 2) if _medaka_rounds is None or _medaka_rounds == "" else _medaka_rounds)
+if MEDAKA_ROUNDS < 1:
+	raise ValueError("medaka_rounds must be at least 1")
+
+def nanopore_final_assembly(sample="{sample}", sampling="{sampling}"):
+	if NANOPORE_ONLY:
+		return f"{dirs_dict['ASSEMBLY_DIR']}/medaka_polished_{sample}_contigs_{LONG_ASSEMBLER}.{sampling}.fasta"
+	return f"{dirs_dict['ASSEMBLY_DIR']}/{sample}_{LONG_ASSEMBLER}_corrected_scaffolds_pilon.{sampling}.fasta"
+
+_skip_failed_assemblies=config.get("skip_failed_assemblies")
+SKIP_FAILED_ASSEMBLIES=(NANOPORE_ONLY and MICROBIAL and LONG_ASSEMBLER == "flye") if _skip_failed_assemblies is None else config_bool("skip_failed_assemblies", False)
+if SKIP_FAILED_ASSEMBLIES and (not NANOPORE_ONLY or LONG_ASSEMBLER != "flye"):
+	raise ValueError("skip_failed_assemblies currently requires Nanopore-only input and long_assembler=flye")
+
+def input_nanopore_assembly_status(wildcards):
+	if not SKIP_FAILED_ASSEMBLIES:
+		return []
+	return [checkpoints.nanopore_assembly_catalogue.get(sampling=wildcards.sampling).output.status]
+
+def nanopore_analysis_samples(wildcards):
+	if not SKIP_FAILED_ASSEMBLIES:
+		return NANOPORE_SAMPLES
+	path=input_nanopore_assembly_status(wildcards)[0]
+	with open(path) as handle:
+		rows=list(csv.DictReader(handle, delimiter="\t"))
+	if [row["sample"] for row in rows] != list(NANOPORE_SAMPLES):
+		raise ValueError("Assembly status catalogue does not match the current Nanopore samples")
+	return [row["sample"] for row in rows if row["assembly_status"] == "SUCCESS"]
+
 PACBIO_HYBRID=False
 PACBIO_ONLY=False
 if (len(SAMPLES)==0 ) & (len(PACBIO_SAMPLES)>0):
@@ -399,9 +432,12 @@ def inputAssembly(wildcards):
 		inputs.append(dirs_dict["ASSEMBLY_TEST"] + "/assembly_quast_report.tot.txt"),
 		inputs.append(dirs_dict["ASSEMBLY_TEST"] + "/assembly_quast_report_viral.tot.txt"),
 	if NANOPORE:
-		inputs.extend(expand(dirs_dict["ASSEMBLY_DIR"] + "/{sample_nanopore}_"+ LONG_ASSEMBLER + "_corrected_scaffolds_pilon.tot.fasta", sample_nanopore=NANOPORE_SAMPLES))
-		inputs.extend(expand(dirs_dict["PLOTS_DIR"] + "/03_ORF_length_{sample_nanopore}.svg", sample_nanopore=NANOPORE_SAMPLES))
-		inputs.extend(expand(dirs_dict["NOTEBOOKS_DIR"] + "/03_assembly_long_{sample_nanopore}.html", sample_nanopore=NANOPORE_SAMPLES))
+		inputs.extend(expand(nanopore_final_assembly(sampling="tot"), sample=nanopore_analysis_samples(SimpleNamespace(sampling="tot"))))
+		if NANOPORE_ONLY:
+			inputs.append(dirs_dict["NOTEBOOKS_DIR"] + "/03_assembly_long_only.tot.html")
+		else:
+			inputs.extend(expand(dirs_dict["PLOTS_DIR"] + "/03_ORF_length_{sample_nanopore}.svg", sample_nanopore=NANOPORE_SAMPLES))
+			inputs.extend(expand(dirs_dict["NOTEBOOKS_DIR"] + "/03_assembly_long_{sample_nanopore}.html", sample_nanopore=NANOPORE_SAMPLES))
 	if CROSS_ASSEMBLY:
 		inputs.append(dirs_dict["ASSEMBLY_DIR"] + "/ALL_spades_filtered_scaffolds.tot.fasta")
 	if RNA_MODE:
@@ -422,7 +458,7 @@ def inputViralID(wildcards):
 		inputs.extend(expand(dirs_dict["ASSEMBLY_TEST"] + "/{sample}_{subsample}_positive_geNomad.tot.fasta", sample=SAMPLES, subsample=subsample_test)),							
 		inputs.append(dirs_dict["ASSEMBLY_TEST"] + "/assembly_quast_report_viral.tot.txt"),
 	if NANOPORE:
-		inputs.extend(expand(dirs_dict["VIRAL_DIR"]+ "/{sample}_"+ LONG_ASSEMBLER + "_" + VIRAL_CONTIGS_BASE + ".tot.fasta", sample=NANOPORE_SAMPLES))
+		inputs.extend(expand(dirs_dict["VIRAL_DIR"]+ "/{sample}_long_" + VIRAL_CONTIGS_BASE + ".tot.fasta", sample=nanopore_analysis_samples(SimpleNamespace(sampling="tot"))))
 	if CROSS_ASSEMBLY:
 		inputs.append(dirs_dict["VIRAL_DIR"]+ "/ALL_" + VIRAL_CONTIGS_BASE + ".tot.fasta"),
 	return inputs
@@ -792,38 +828,40 @@ rule assembly_short_fungi:
 		qc=expand(dirs_dict["PLOTS_DIR"] + "/01_post_qc_read_summary.{sampling}.html", sampling=SAMPLING_TYPE),
 		assembly_stats=expand(dirs_dict["PLOTS_DIR"] + "/03_log_number_contigs_plot.{sampling}.png", sampling=SAMPLING_TYPE),
 
+def input_nanopore_assembly(wildcards, bacterial=False):
+	inputs=[]
+	for report in ["nanopore_report_preQC", "nanopore_report_postQC", "nanostats_preQC", "nanostats_postQC"]:
+		inputs.extend(expand(dirs_dict["QC_DIR"] + "/{sample}_" + report + ".html", sample=NANOPORE_SAMPLES))
+	for sampling in SAMPLING_TYPE:
+		wc=SimpleNamespace(sampling=sampling)
+		inputs.extend(input_nanopore_assembly_status(wc))
+		samples=nanopore_analysis_samples(wc)
+		for assembly in ["{sample}_contigs_", "medaka_polished_{sample}_contigs_"]:
+			inputs.extend(expand(dirs_dict["ASSEMBLY_DIR"] + "/" + assembly + LONG_ASSEMBLER + ".{sampling}.fasta", sample=samples, sampling=sampling))
+		if bacterial and config_bool("run_bacterial_analysis", False):
+			inputs.extend(expand(dirs_dict["NOTEBOOKS_DIR"] + "/{notebook}.{sampling}.html", notebook=["01_QC_long_only", "03_assembly_long_only", "06_bacterial_results"], sampling=sampling))
+			inputs.extend(expand(dirs_dict["vOUT_DIR"] + "/{sample}_checkM_{sampling}", sample=samples, sampling=sampling))
+			if samples:
+				inputs.extend(expand(dirs_dict["ASSEMBLY_DIR"] + "/assembly_bacteria_GTDB-Tk_{sampling}", sampling=sampling))
+				inputs.extend(expand(dirs_dict["ASSEMBLY_DIR"] + "/assembly_quast_report.{sampling}.txt", sampling=sampling))
+			inputs.extend(expand(dirs_dict["PLOTS_DIR"] + "/{report}.{sampling}.html", report=["01_QC_long_only_summary", "03_assembly_long_only_summary", "06_bacterial_results_summary"], sampling=sampling))
+			inputs.extend(expand(dirs_dict["ANNOTATION"] + "/bakta_{sample}_{sampling}/{sample}.faa", sample=samples, sampling=sampling))
+			inputs.extend(expand(dirs_dict["VIRAL_DIR"] + "/{sample}_long_" + VIRAL_CONTIGS_BASE + ".{sampling}.fasta", sample=samples, sampling=sampling))
+		elif not bacterial and samples:
+			inputs.extend(expand(dirs_dict["ASSEMBLY_DIR"] + "/assembly_quast_report.{sampling}.txt", sampling=sampling))
+	return inputs
+
+def input_nanopore_bacteria(wildcards):
+	return input_nanopore_assembly(wildcards, bacterial=True)
+
 rule assembly_nanopore:
 	input:
-		expand(dirs_dict["QC_DIR"] + "/{sample_nanopore}_nanopore_report_preQC.html",sample_nanopore=NANOPORE_SAMPLES),
-		expand(dirs_dict["QC_DIR"] + "/{sample_nanopore}_nanopore_report_postQC.html", sample_nanopore=NANOPORE_SAMPLES),
-		expand(dirs_dict["QC_DIR"] + "/{sample_nanopore}_nanopore_report_postQC.html", sample_nanopore=NANOPORE_SAMPLES),
-		expand(dirs_dict["QC_DIR"] + "/{sample_nanopore}_nanostats_postQC.html", sample_nanopore=NANOPORE_SAMPLES),
-		expand(dirs_dict["QC_DIR"] + "/{sample_nanopore}_nanostats_preQC.html", sample_nanopore=NANOPORE_SAMPLES),
-		expand(dirs_dict["ASSEMBLY_DIR"] + "/{sample_nanopore}_contigs_"+ LONG_ASSEMBLER + ".{sampling}.fasta", sample_nanopore=NANOPORE_SAMPLES, sampling=SAMPLING_TYPE),
-		expand(dirs_dict["ASSEMBLY_DIR"] + "/medaka_polished_{sample_nanopore}_contigs_"+ LONG_ASSEMBLER + ".{sampling}.fasta", sample_nanopore=NANOPORE_SAMPLES, sampling=SAMPLING_TYPE),
-		quast=expand(dirs_dict["ASSEMBLY_DIR"] + "/assembly_quast_report.{sampling}.txt", sampling=SAMPLING_TYPE),
-		#corrected2_racon=dirs_dict["ASSEMBLY_DIR"] + "/racon_{sample}_contigs_2_"+ LONG_ASSEMBLER + ".{sampling}.fasta",
+		input_nanopore_assembly
 
 rule assembly_nanopore_only_bacteria:
 	input:
-		expand(dirs_dict["NOTEBOOKS_DIR"] + "/{notebook}.{sampling}.html", notebook=["01_QC_long_only", "03_assembly_long_only", "06_bacterial_results"], sampling=SAMPLING_TYPE),
-		#expand(dirs_dict["ASSEMBLY_DIR"] + "/{sample_nanopore}_"+ LONG_ASSEMBLER + "_corrected_scaffolds.tot.fasta", sample_nanopore=NANOPORE_SAMPLES)
-		expand(dirs_dict["QC_DIR"] + "/{sample_nanopore}_nanopore_report_preQC.html",sample_nanopore=NANOPORE_SAMPLES),
-		expand(dirs_dict["QC_DIR"] + "/{sample_nanopore}_nanopore_report_postQC.html", sample_nanopore=NANOPORE_SAMPLES),
-		expand(dirs_dict["QC_DIR"] + "/{sample_nanopore}_nanopore_report_postQC.html", sample_nanopore=NANOPORE_SAMPLES),
-		expand(dirs_dict["QC_DIR"] + "/{sample_nanopore}_nanostats_postQC.html", sample_nanopore=NANOPORE_SAMPLES),
-		expand(dirs_dict["QC_DIR"] + "/{sample_nanopore}_nanostats_preQC.html", sample_nanopore=NANOPORE_SAMPLES),
-		expand(dirs_dict["ASSEMBLY_DIR"] + "/{sample_nanopore}_contigs_"+ LONG_ASSEMBLER + ".{sampling}.fasta", sample_nanopore=NANOPORE_SAMPLES, sampling=SAMPLING_TYPE),
-		expand(dirs_dict["ASSEMBLY_DIR"] + "/racon_{sample_nanopore}_contigs_2_"+ LONG_ASSEMBLER + ".{sampling}.fasta", sample_nanopore=NANOPORE_SAMPLES, sampling=SAMPLING_TYPE),
-		(expand(dirs_dict["vOUT_DIR"] + "/{sample_nanopore}_checkM_{sampling}", sample_nanopore=NANOPORE_SAMPLES, sampling=SAMPLING_TYPE)),
-		gtdbtk=expand(dirs_dict["ASSEMBLY_DIR"] + "/assembly_bacteria_GTDB-Tk_{sampling}", sampling=SAMPLING_TYPE),
-		quast=expand(dirs_dict["ASSEMBLY_DIR"] + "/assembly_quast_report.{sampling}.txt", sampling=SAMPLING_TYPE),
-		qc_long_only=expand(dirs_dict["PLOTS_DIR"] + "/01_QC_long_only_summary.{sampling}.html", sampling=SAMPLING_TYPE),
-		assembly_long_only=expand(dirs_dict["PLOTS_DIR"] + "/03_assembly_long_only_summary.{sampling}.html", sampling=SAMPLING_TYPE),
-		bacterial_results=expand(dirs_dict["PLOTS_DIR"] + "/06_bacterial_results_summary.{sampling}.html", sampling=SAMPLING_TYPE),
-		bakta=expand(dirs_dict["ANNOTATION"] + "/bakta_{sample}_{sampling}/{sample}.faa", sample=NANOPORE_SAMPLES, sampling=SAMPLING_TYPE),
-		genomad=expand(dirs_dict["VIRAL_DIR"] + "/{sample}_long_" + VIRAL_CONTIGS_BASE + ".{sampling}.fasta", sample=NANOPORE_SAMPLES, sampling=SAMPLING_TYPE),
-		
+		input_nanopore_bacteria
+
 rule assembly_nanopore_hybrid_bacteria:
 	input:
 		expand(dirs_dict["NOTEBOOKS_DIR"] + "/{notebook}.{sampling}.html", notebook=["01_QC_long_only", "06_bacterial_results"], sampling=SAMPLING_TYPE),
@@ -977,6 +1015,7 @@ if workflow.mode == Mode.default:
 	print_startup_list("Illumina samples", SAMPLES)
 	print_startup_list("Nanopore samples", NANOPORE_SAMPLES)
 	print_startup_list("PacBio samples", PACBIO_SAMPLES)
+	print_startup_value("Negative control", str(config.get("negative_control") or "").strip() or "not configured")
 	if POOLED:
 		print_startup_value("Nanopore input", "Pooled reads")
 	if NANOPORE_ONLY or PACBIO_ONLY or PACBIO_HYBRID:
@@ -1004,7 +1043,7 @@ if workflow.mode == Mode.default:
 		("RefSeq mapping", MAP_TO_REFSEQ), ("All-assembled mapping", MAP_TO_ALL_ASSEMBLED),
 		("METAVR BLAST", METAVR_blast), ("Assembly statistics", ASSEMLY_STATS),
 		("Subassembly", SUBASSEMBLY), ("Subsampling", SUBSAMPLING), ("Cross-assembly", CROSS_ASSEMBLY),
-		("Microbial analysis", MICROBIAL),
+		("Microbial analysis", MICROBIAL), ("Skip recognised Flye no-assembly outcomes", SKIP_FAILED_ASSEMBLIES),
 		("Sourmash contig catalogue", SOURMASH_CONTIG_CATALOGUE), ("Sourmash clean reads", SOURMASH_CLEAN_READS),
 		("Interactive isolate network", ISOLATE_NETWORK),
 		("Within-cluster VIRIDIC", ISOLATE_VIRIDIC),

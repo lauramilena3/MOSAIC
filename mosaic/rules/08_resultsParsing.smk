@@ -386,7 +386,7 @@ def inputAssemblyContigs(wildcards):
 	inputs=[]
 	inputs.extend(expand(dirs_dict["ASSEMBLY_DIR"] + "/{sample}_spades_filtered_scaffolds.{{sampling}}.fasta", sample=SAMPLES))
 	if NANOPORE:
-		inputs.extend(expand(dirs_dict["ASSEMBLY_DIR"] + "/{sample_nanopore}_"+ LONG_ASSEMBLER + "_corrected_scaffolds_pilon.{{sampling}}.fasta", sample_nanopore=NANOPORE_SAMPLES))
+		inputs.extend(expand(nanopore_final_assembly(sampling="{{sampling}}"), sample=nanopore_analysis_samples(wildcards)))
 	if CROSS_ASSEMBLY:
 		inputs.append(dirs_dict["ASSEMBLY_DIR"] + "/ALL_spades_filtered_scaffolds.{sampling}.fasta")
 	if SUBASSEMBLY:
@@ -1573,6 +1573,10 @@ if MAP_TO_REFSEQ:
 			fasta=config["RefSeqViral_db"],
 			covstats=expand(REFSEQ_MAPPING_DIR + "/bowtie2_RefSeqViral_{sample}_tot_covstats.txt", sample=SAMPLES),
 			unique_covstats=expand(REFSEQ_MAPPING_DIR + "/bowtie2_RefSeqViral_{sample}_tot_unique_covstats.txt", sample=SAMPLES),
+			forward_read_counts=expand(dirs_dict["CLEAN_DATA_DIR"] + "/{sample}_forward_paired_clean.tot_read_count.txt", sample=SAMPLES),
+			reverse_read_counts=expand(dirs_dict["CLEAN_DATA_DIR"] + "/{sample}_reverse_paired_clean.tot_read_count.txt", sample=SAMPLES),
+			orphan_read_counts=expand(dirs_dict["CLEAN_DATA_DIR"] + "/{sample}_unpaired_clean.tot_read_count.txt", sample=SAMPLES) if ISOLATES else [],
+			flagstats=expand(REFSEQ_MAPPING_DIR + "/bowtie2_flagstats_filtered_RefSeqViral_{sample}.tot.txt", sample=SAMPLES),
 			basecov=expand(REFSEQ_MAPPING_DIR + "/bowtie2_RefSeqViral_{sample}_tot_basecov.txt.gz", sample=SAMPLES) if PER_BASE_COVERAGE else [],
 			unique_basecov=expand(REFSEQ_MAPPING_DIR + "/bowtie2_RefSeqViral_{sample}_tot_unique_basecov.txt.gz", sample=SAMPLES) if PER_BASE_COVERAGE else [],
 			rpkm=REFSEQ_MAPPING_DIR + "/RefSeqViral_RPKM_raw_tot.txt",
@@ -1586,6 +1590,8 @@ if MAP_TO_REFSEQ:
 			high=REFSEQ_MAPPING_DIR + "/RefSeqViral_detected_high_confidence_tot.tsv",
 			candidates=REFSEQ_MAPPING_DIR + "/RefSeqViral_detected_candidates_tot.tsv",
 			contaminants=REFSEQ_MAPPING_DIR + "/RefSeqViral_detected_contaminants_tot.tsv",
+			read_mapping_summary=REFSEQ_MAPPING_DIR + "/RefSeqViral_read_mapping_summary_tot.tsv",
+			read_mapping_percent=REFSEQ_MAPPING_DIR + "/RefSeqViral_mapped_read_percent_tot.tsv",
 			figures=directory(dirs_dict["PLOTS_DIR"] + "/07_RefSeq_detection"),
 		params:
 			samples=SAMPLES,
@@ -1670,7 +1676,8 @@ rule QC_long_only_parsing:
 
 rule assembly_long_only_parsing:
 	input:
-		quast_report_dir=dirs_dict["ASSEMBLY_DIR"] + "/statistics_quast_{sampling}"
+		quast_report_dir=lambda wc: [dirs_dict["ASSEMBLY_DIR"] + "/statistics_quast_" + wc.sampling] if not SKIP_FAILED_ASSEMBLIES or nanopore_analysis_samples(wc) else [],
+		assembly_status=input_nanopore_assembly_status,
 	output:
 		summary_html=dirs_dict["PLOTS_DIR"] + "/03_assembly_long_only_summary.{sampling}.html",
 		contig_number_png=dirs_dict["PLOTS_DIR"] + "/03_assembly_long_only_contig_number.{sampling}.png",
@@ -1692,7 +1699,7 @@ rule assembly_long_only_parsing:
 def input_bacterial_results_checkm(wildcards):
 	input_list=[]
 	if NANOPORE:
-		input_list.extend(expand(dirs_dict["vOUT_DIR"] + "/{sample}_checkM_{sampling}", sample=NANOPORE_SAMPLES, sampling=wildcards.sampling))
+		input_list.extend(expand(dirs_dict["vOUT_DIR"] + "/{sample}_checkM_{sampling}", sample=nanopore_analysis_samples(wildcards), sampling=wildcards.sampling))
 	if PACBIO:
 		input_list.extend(expand(dirs_dict["vOUT_DIR"] + "/{sample}_checkM_{sampling}", sample=PACBIO_SAMPLES, sampling=wildcards.sampling))
 	if ISOLATES:
@@ -1702,7 +1709,7 @@ def input_bacterial_results_checkm(wildcards):
 def input_bacterial_results_sourmash(wildcards):
 	input_list=[]
 	if NANOPORE & NANOPORE_ONLY:
-		input_list.extend(expand(dirs_dict["ASSEMBLY_DIR"] + "/{sample}_{sampling}_nanopore.classifications.csv", sample=NANOPORE_SAMPLES, sampling=wildcards.sampling))
+		input_list.extend(expand(dirs_dict["ASSEMBLY_DIR"] + "/{sample}_{sampling}_nanopore.classifications.csv", sample=nanopore_analysis_samples(wildcards), sampling=wildcards.sampling))
 	if NANOPORE & (not NANOPORE_ONLY) & PAIRED:
 		input_list.extend(expand(dirs_dict["ASSEMBLY_DIR"] + "/{sample}_{sampling}_nanopore_hybrid.classifications.csv", sample=NANOPORE_SAMPLES, sampling=wildcards.sampling))
 	if PACBIO & PACBIO_ONLY:
@@ -1716,7 +1723,7 @@ def input_bacterial_results_sourmash(wildcards):
 def input_bacterial_results_coverage(wildcards):
 	input_list=[]
 	if NANOPORE:
-		input_list.extend(expand(dirs_dict["MAPPING_DIR"] + "/{sample}_{sampling}_long_read_contig_coverage.tsv", sample=NANOPORE_SAMPLES, sampling=wildcards.sampling))
+		input_list.extend(expand(dirs_dict["MAPPING_DIR"] + "/{sample}_{sampling}_long_read_contig_coverage.tsv", sample=nanopore_analysis_samples(wildcards), sampling=wildcards.sampling))
 	if PACBIO:
 		input_list.extend(expand(dirs_dict["MAPPING_DIR"] + "/{sample}_{sampling}_long_read_contig_coverage.tsv", sample=PACBIO_SAMPLES, sampling=wildcards.sampling))
 	return(input_list)
@@ -1725,7 +1732,7 @@ def input_bacterial_results_coverage(wildcards):
 def input_bacterial_results_genomad(wildcards):
 	input_list=[]
 	if NANOPORE:
-		input_list.extend(expand(dirs_dict["VIRAL_DIR"] + "/{sample}_long_geNomad_{sampling}", sample=NANOPORE_SAMPLES, sampling=wildcards.sampling))
+		input_list.extend(expand(dirs_dict["VIRAL_DIR"] + "/{sample}_long_geNomad_{sampling}", sample=nanopore_analysis_samples(wildcards), sampling=wildcards.sampling))
 	if PACBIO:
 		input_list.extend(expand(dirs_dict["VIRAL_DIR"] + "/{sample}_long_geNomad_{sampling}", sample=PACBIO_SAMPLES, sampling=wildcards.sampling))
 	if ISOLATES:
@@ -1824,10 +1831,11 @@ rule bacterial_results_parsing:
 	input:
 		checkm=input_bacterial_results_checkm,
 		sourmash=input_bacterial_results_sourmash,
-		gtdbtk=dirs_dict["ASSEMBLY_DIR"] + "/assembly_bacteria_GTDB-Tk_{sampling}",
-		quast=dirs_dict["ASSEMBLY_DIR"] + "/statistics_quast_{sampling}/transposed_report.tsv",
+		gtdbtk=lambda wc: [dirs_dict["ASSEMBLY_DIR"] + "/assembly_bacteria_GTDB-Tk_" + wc.sampling] if not SKIP_FAILED_ASSEMBLIES or nanopore_analysis_samples(wc) else [],
+		quast=lambda wc: [dirs_dict["ASSEMBLY_DIR"] + "/statistics_quast_" + wc.sampling + "/transposed_report.tsv"] if not SKIP_FAILED_ASSEMBLIES or nanopore_analysis_samples(wc) else [],
 		coverage=input_bacterial_results_coverage,
 		genomad=input_bacterial_results_genomad,
+		assembly_status=input_nanopore_assembly_status,
 	output:
 		summary_html=dirs_dict["PLOTS_DIR"] + "/06_bacterial_results_summary.{sampling}.html",
 		summary_csv=dirs_dict["PLOTS_DIR"] + "/06_bacterial_results_summary.{sampling}.csv",

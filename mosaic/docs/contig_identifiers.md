@@ -9,6 +9,16 @@ FASTA and a neighboring `*.ids.tsv` table. Snakemake removes the temporary
 input after successful processing. The helper uses Biopython already available
 in the workflow environment; no new environment is needed.
 
+Flye assemblies use the more specific `rename_flye_contigs` rule in
+`02_assembly_nanopore.smk`. Their identifiers are
+`{sample}_contig{number:05d}_len_{length}`, for example
+`BC53_LR53_no_phage_contig00001_len_4683326`. The number comes from the original
+Flye contig and is preserved across Medaka, Racon and Pilon outputs, including
+when a tool reorders or drops contigs. Existing wider counter padding is retained.
+The length suffix is recalculated from each saved sequence. Stage names remain
+in the filenames, and neighboring `.ids.tsv` files retain the original headers.
+Other assemblers keep the identifier convention described below.
+
 MOSAIC writes saved assemblies and its own extracted/reference FASTAs with one
 header line and one complete sequence line per record (`fasta-2line`). FASTA
 splits use `seqkit -w 0`, and geNomad candidate exports are unwrapped before

@@ -108,60 +108,210 @@ rule asemblyCanu:
 		sed -i s"/ /_/"g {output.scaffolds_final}
 		"""
 
+ruleorder: rename_flye_contigs > rename_assembled_contigs
+
+rule rename_flye_contigs:
+	input:
+		fasta=RESULTS_DIR + "/{assembly_path}.unrenamed.fasta",
+	output:
+		fasta=RESULTS_DIR + "/{assembly_path}.fasta",
+		ids=RESULTS_DIR + "/{assembly_path}.ids.tsv",
+	message:
+		"Preserving Flye contig numbers and recording current sequence lengths"
+	benchmark:
+		dirs_dict["BENCHMARKS"] + "/rename_flye_contigs/assembly_path={assembly_path}.tsv"
+	threads: 1
+	wildcard_constraints:
+		assembly_path=r"03_CONTIGS/(?:[^/]+_contigs_flye\.(?:tot|sub)|racon_[^/]+_contigs_[12]_flye\.(?:tot|sub)|[^/]+_flye_corrected_scaffolds_pilon\.(?:tot|sub))"
+	run:
+		import csv
+		import re
+		from Bio import SeqIO
+
+		stem, sampling=os.path.basename(wildcards.assembly_path).rsplit(".", 1)
+		if stem.endswith("_flye_corrected_scaffolds_pilon"):
+			sample=stem.removesuffix("_flye_corrected_scaffolds_pilon")
+		elif re.match(r"^racon_(.+)_contigs_[12]_flye$", stem):
+			sample=re.match(r"^racon_(.+)_contigs_[12]_flye$", stem).group(1)
+		else:
+			sample=stem.removesuffix("_contigs_flye")
+			sample=re.sub(r"^(?:medaka_polished|polypolish|pilon_[1-4]_polished)_", "", sample)
+		prefix=sample + ("_sub" if sampling == "sub" else "")
+		pattern=re.compile(re.escape(sample) + r"(?:_sub)?(?:_contig_?|_(?:(?:medaka_polished|racon[12]|pilon|polypolish|pilon_[1-4]_polished)_)?flye_)([0-9]+)(?:_len_[0-9]+)?(?:_pilon)*$")
+		width=5
+		with open(input.fasta) as source:
+			for line in source:
+				if line.startswith(">"):
+					match=pattern.search(line[1:].split()[0])
+					if match:
+						width=max(width, len(match.group(1)))
+		with open(input.fasta) as source, open(output.fasta, "w") as fasta, open(output.ids, "w") as handle:
+			writer=csv.writer(handle, delimiter="\t", lineterminator="\n")
+			writer.writerow(["contig_id", "sample", "assembler", "original_id", "length_bp", "original_description"])
+			for record in SeqIO.parse(source, "fasta"):
+				original_id, description=record.id, record.description
+				match=pattern.search(original_id)
+				if not match:
+					raise ValueError("Cannot recover the Flye contig number from " + original_id)
+				contig_id=f"{prefix}_contig{int(match.group(1)):0{width}d}_len_{len(record.seq)}"
+				writer.writerow([contig_id, sample, "flye", original_id, len(record.seq), description])
+				record.id=record.name=contig_id
+				record.description=""
+				SeqIO.write(record, fasta, "fasta-2line")
+
+if SKIP_FAILED_ASSEMBLIES:
+	rule assemble_nanopore_with_status:
+		input:
+			nanopore=dirs_dict["CLEAN_DATA_DIR"] + "/{sample}_nanopore_clean.{sampling}.fastq.gz",
+		output:
+			status=dirs_dict["ASSEMBLY_DIR"] + "/STATUS/{sample}.{sampling}.json",
+			assembly_dir=directory(dirs_dict["ASSEMBLY_DIR"] + "/flye_{sample}_{sampling}"),
+		params:
+			assembly_dir=dirs_dict["ASSEMBLY_DIR"] + "/flye_{sample}_{sampling}",
+			genome_size=config["genome_size"],
+			metagenomic=bool(METAGENOME_FLAG),
+		log:
+			dirs_dict["ASSEMBLY_DIR"] + "/LOGS/{sample}_flye.{sampling}.log",
+		conda:
+			dirs_dict["ENVS_DIR"] + "/env1_longread.yaml"
+		benchmark:
+			dirs_dict["BENCHMARKS"] + "/asemblyFlye/sample={sample}__sampling={sampling}.tsv"
+		threads: 32
+		message:
+			"Assembling Nanopore reads with Flye and recording the assembly outcome"
+		script:
+			"../scripts/flye_assembly_status.py"
+
+	checkpoint nanopore_assembly_catalogue:
+		input:
+			statuses=expand(dirs_dict["ASSEMBLY_DIR"] + "/STATUS/{sample}.{{sampling}}.json", sample=NANOPORE_SAMPLES),
+		output:
+			status=dirs_dict["ASSEMBLY_DIR"] + "/assembly_status.{sampling}.tsv",
+		message:
+			"Recording successful and failed assemblies before downstream analysis"
+		run:
+			fields=["sample", "sampling", "assembly_status", "assembly_reason", "assembly_exit_code",
+				"assembly_contigs", "assembly_bases", "assembly_fasta", "assembly_log", "genome_size"]
+			with open(output.status, "w") as handle:
+				writer=csv.DictWriter(handle, fieldnames=fields, delimiter="\t", lineterminator="\n")
+				writer.writeheader()
+				for sample, path in zip(NANOPORE_SAMPLES, input.statuses):
+					with open(path) as source:
+						record=json.load(source)
+					if record["sample"] != sample or record["sampling"] != wildcards.sampling or record["assembly_status"] not in ["SUCCESS", "NO_ASSEMBLY"]:
+						raise ValueError("Invalid assembly status: " + path)
+					writer.writerow(record)
+
 rule asemblyFlye:
 	input:
 		nanopore=dirs_dict["CLEAN_DATA_DIR"] + "/{sample}_nanopore_clean.{sampling}.fastq.gz",
+		status=lambda wc: [dirs_dict["ASSEMBLY_DIR"] + "/STATUS/" + wc.sample + "." + wc.sampling + ".json"] if SKIP_FAILED_ASSEMBLIES else [],
+		assembly_dir=lambda wc: [dirs_dict["ASSEMBLY_DIR"] + "/flye_" + wc.sample + "_" + wc.sampling] if SKIP_FAILED_ASSEMBLIES else [],
 	output:
-		scaffolds=dirs_dict["ASSEMBLY_DIR"] + "/flye_{sample}_{sampling}/assembly.fasta",
+		scaffolds=[] if SKIP_FAILED_ASSEMBLIES else dirs_dict["ASSEMBLY_DIR"] + "/flye_{sample}_{sampling}/assembly.fasta",
 		scaffolds_final=temp(dirs_dict["ASSEMBLY_DIR"] + "/{sample}_contigs_flye.{sampling}.unrenamed.fasta")
 	message:
-		"Assembling Nanopore reads with Flye"
+		"Preparing successful Flye assembly for renaming" if SKIP_FAILED_ASSEMBLIES else "Assembling Nanopore reads with Flye"
 	params:
 		assembly_dir=dirs_dict["ASSEMBLY_DIR"] + "/flye_{sample}_{sampling}",
 		genome_size=config["genome_size"],
 		metagenomic_flag=METAGENOME_FLAG,
+		assemble=not SKIP_FAILED_ASSEMBLIES,
+		raw_assembly=dirs_dict["ASSEMBLY_DIR"] + "/flye_{sample}_{sampling}/assembly.fasta",
 	conda:
 		dirs_dict["ENVS_DIR"] + "/env1_longread.yaml"
 	benchmark:
-		dirs_dict["BENCHMARKS"] + "/asemblyFlye/sample={sample}__sampling={sampling}.tsv"
-	threads: 32
+		dirs_dict["BENCHMARKS"] + ("/materializeFlye/" if SKIP_FAILED_ASSEMBLIES else "/asemblyFlye/") + "sample={sample}__sampling={sampling}.tsv"
+	threads: 1 if SKIP_FAILED_ASSEMBLIES else 32
 	shell:
 		"""
-		rm -rf {params.assembly_dir}
-		flye --nano-hq {input.nanopore} --out-dir {params.assembly_dir} --genome-size {params.genome_size} --threads {threads} {params.metagenomic_flag}
-		cp {output.scaffolds} {output.scaffolds_final}
+		if [ "{params.assemble}" = "True" ]; then
+			rm -rf {params.assembly_dir:q}
+			flye --nano-hq {input.nanopore:q} --out-dir {params.assembly_dir:q} --genome-size {params.genome_size:q} --threads {threads} {params.metagenomic_flag}
+		else
+			python - {input.status:q} <<-'PYTHON'
+		import json
+		import sys
+		with open(sys.argv[1]) as handle:
+		    record = json.load(handle)
+		if record["assembly_status"] != "SUCCESS":
+		    raise ValueError("No assembly is available for " + record["sample"] + ": " + record["assembly_reason"])
+		PYTHON
+		fi
+		cp {params.raw_assembly:q} {output.scaffolds_final:q}
 		sed "s/>/>{wildcards.sample}_/g" -i {output.scaffolds_final}
 		"""
 
 rule errorCorrectMedaka:
 	input:
 		scaffolds=dirs_dict["ASSEMBLY_DIR"] + "/{sample}_contigs_"+ LONG_ASSEMBLER + ".{sampling}.fasta",
-		#corrected4=dirs_dict["ASSEMBLY_DIR"] + "/racon_{sample}_contigs_4_"+ LONG_ASSEMBLER + ".{sampling}.fasta",
 		nanopore=dirs_dict["CLEAN_DATA_DIR"] + "/{sample}_nanopore_clean.{sampling}.fastq.gz",
 	output:
 		corrected_medaka=temp(dirs_dict["ASSEMBLY_DIR"] + "/medaka_polished_{sample}_contigs_"+ LONG_ASSEMBLER + ".{sampling}.unrenamed.fasta"),
-		#temp=temp(directory(dirs_dict["ASSEMBLY_DIR"] + "/medaka_temp_{sample}_contigs_1_"+ LONG_ASSEMBLER + ".{sampling}")),
-		fai=temp(dirs_dict["ASSEMBLY_DIR"] + "/{sample}_contigs_"+ LONG_ASSEMBLER + ".{sampling}.fasta.fai"),
-		mmi=temp(dirs_dict["ASSEMBLY_DIR"] + "/{sample}_contigs_"+ LONG_ASSEMBLER + ".{sampling}.fasta.map-ont.mmi"),
-		medaka_dir1=temp(directory(dirs_dict["ASSEMBLY_DIR"] + "/medaka_polished_{sample}_contigs_1_"+ LONG_ASSEMBLER + ".{sampling}")),
-		medaka_dir2=temp(directory(dirs_dict["ASSEMBLY_DIR"] + "/medaka_polished_{sample}_contigs_2_"+ LONG_ASSEMBLER + ".{sampling}")),
+		rounds=expand(dirs_dict["ASSEMBLY_DIR"] + "/POLISHING/{{sample}}_{{sampling}}/medaka_round_{round}.fasta", round=range(1, MEDAKA_ROUNDS + 1)),
 	params:
-		medaka_model=config["medaka_model"], # "r941_min_high_g360"
-		medaka_fasta1=dirs_dict["ASSEMBLY_DIR"] + "/medaka_polished_{sample}_contigs_1_"+ LONG_ASSEMBLER + ".{sampling}/consensus.fasta",
-		medaka_fasta2=dirs_dict["ASSEMBLY_DIR"] + "/medaka_polished_{sample}_contigs_2_"+ LONG_ASSEMBLER + ".{sampling}/consensus.fasta",
+		medaka_model=str(config.get("medaka_model", "auto")),
+		bacteria=config_bool("medaka_bacteria", False),
+		rounds=MEDAKA_ROUNDS,
+		polishing_dir=dirs_dict["ASSEMBLY_DIR"] + "/POLISHING/{sample}_{sampling}",
+		preserve_flye_names=LONG_ASSEMBLER == "flye",
 	message:
-		"Correcting nanopore assembly with long reads using two rounds of Medaka"
+		"Correcting nanopore assembly with {params.rounds} rounds of Medaka"
 	conda:
 		dirs_dict["ENVS_DIR"] + "/vir.yaml"
 	benchmark:
 		dirs_dict["BENCHMARKS"] + "/errorCorrectMedaka/sample={sample}__sampling={sampling}.tsv"
-	threads: 1
+	log:
+		rounds=expand(dirs_dict["ASSEMBLY_DIR"] + "/POLISHING/{{sample}}_{{sampling}}/medaka_round_{round}.log", round=range(1, MEDAKA_ROUNDS + 1)),
+	threads: int(config.get("medaka_threads", 8))
 	shell:
 		"""
-		medaka_consensus -i {input.nanopore} -d {input.scaffolds} -o {output.medaka_dir1} -m {params.medaka_model} -f
-		medaka_consensus -i {input.nanopore} -d {params.medaka_fasta1} -o {output.medaka_dir2} -m {params.medaka_model} -f
-		cp {params.medaka_fasta2} {output.corrected_medaka}
-		sed "s/>/>medaka_/g" -i {output.corrected_medaka}
+		mkdir -p {params.polishing_dir:q}
+		medaka_work_dir=$(mktemp -d {params.polishing_dir:q}/.medaka_work.XXXXXX)
+		trap 'rm -rf -- "$medaka_work_dir"' EXIT
+		cp {input.scaffolds:q} "$medaka_work_dir/draft_0.fasta"
+		medaka_draft="$medaka_work_dir/draft_0.fasta"
+		medaka_options=()
+		if [ "{params.bacteria}" = "True" ]; then
+			medaka_options=(--bacteria)
+		elif [ {params.medaka_model:q} != "auto" ]; then
+			medaka_options=(-m {params.medaka_model:q})
+		fi
+		for medaka_round in $(seq 1 {params.rounds}); do
+			medaka_consensus -i {input.nanopore:q} -d "$medaka_draft" \\
+				-o "$medaka_work_dir/round_$medaka_round" -t {threads} "${{medaka_options[@]}}" -f \\
+				> {params.polishing_dir:q}/medaka_round_$medaka_round.log 2>&1
+			python - "$medaka_work_dir/round_$medaka_round/consensus.fasta" \\
+				{params.polishing_dir:q}/medaka_round_$medaka_round.fasta {wildcards.sample:q} <<-'PYTHON'
+		import re
+		import sys
+		source_path, output_path, sample = sys.argv[1:]
+		pattern = re.compile(re.escape(sample) + r"(_sub)?_contig([0-9]+)_len_[0-9]+$")
+		def write_record(handle, name, parts):
+		    if name is None:
+		        return
+		    sequence = "".join(parts)
+		    match = pattern.fullmatch(name)
+		    if match:
+		        name = sample + (match.group(1) or "") + "_contig" + match.group(2) + "_len_" + str(len(sequence))
+		    handle.write(">" + name + "\\n" + sequence + "\\n")
+		with open(source_path) as source, open(output_path, "w") as destination:
+		    name, parts = None, []
+		    for line in source:
+		        if line.startswith(">"):
+		            write_record(destination, name, parts)
+		            name, parts = line[1:].split()[0], []
+		        else:
+		            parts.append(line.strip())
+		    write_record(destination, name, parts)
+		PYTHON
+			cp {params.polishing_dir:q}/medaka_round_$medaka_round.fasta "$medaka_work_dir/draft_$medaka_round.fasta"
+			medaka_draft="$medaka_work_dir/draft_$medaka_round.fasta"
+		done
+		cp "$medaka_draft" {output.corrected_medaka:q}
+		if [ "{params.preserve_flye_names}" != "True" ]; then
+			sed "s/>/>medaka_/g" -i {output.corrected_medaka:q}
+		fi
 		"""
 		
 rule errorCorrectRacon_2rounds:
@@ -173,24 +323,33 @@ rule errorCorrectRacon_2rounds:
 		corrected1=temp(dirs_dict["ASSEMBLY_DIR"] + "/racon_{sample}_contigs_1_"+ LONG_ASSEMBLER + ".{sampling}.unrenamed.fasta"),
 		overlap2=dirs_dict["ASSEMBLY_DIR"] + "/minimap2_{sample}_contigs_2_"+ LONG_ASSEMBLER + ".{sampling}.paf",
 		corrected2=temp(dirs_dict["ASSEMBLY_DIR"] + "/racon_{sample}_contigs_2_"+ LONG_ASSEMBLER + ".{sampling}.unrenamed.fasta"),
+	params:
+		preserve_flye_names=LONG_ASSEMBLER == "flye",
 	message:
-		"Correcting nanopore assembly with long reads using four rounds of Racon "
+		"Correcting nanopore assembly with long reads using two rounds of Racon"
 	conda:
 		dirs_dict["ENVS_DIR"] + "/env1_longread.yaml"
 	benchmark:
 		dirs_dict["BENCHMARKS"] + "/errorCorrectRacon_2rounds/sample={sample}__sampling={sampling}.tsv"
+	log:
+		round1=dirs_dict["ASSEMBLY_DIR"] + "/POLISHING/{sample}_{sampling}/racon_round_1.log",
+		round2=dirs_dict["ASSEMBLY_DIR"] + "/POLISHING/{sample}_{sampling}/racon_round_2.log",
 	threads: 8
 	shell:
 		"""
 		#Racon round 1
-		minimap2 -t {threads} {input.corrected_medaka} {input.nanopore} > {output.overlap1}
-		racon -m 8 -x -6 -g -8 -w 500 -t {threads}  {input.nanopore} {output.overlap1} {input.corrected_medaka} > {output.corrected1}
-		sed "s/>/>racon_1_/g" -i {output.corrected1}
+		minimap2 -t {threads} {input.corrected_medaka} {input.nanopore} > {output.overlap1} 2> {log.round1:q}
+		racon -m 8 -x -6 -g -8 -w 500 -t {threads}  {input.nanopore} {output.overlap1} {input.corrected_medaka} > {output.corrected1} 2>> {log.round1:q}
+		if [ "{params.preserve_flye_names}" != "True" ]; then
+			sed "s/>/>racon_1_/g" -i {output.corrected1}
+		fi
 
 		#Racon round 2
-		minimap2 -t {threads} {output.corrected1} {input.nanopore} > {output.overlap2}
-		racon -m 8 -x -6 -g -8 -w 500 -t {threads}  {input.nanopore} {output.overlap2} {output.corrected1} > {output.corrected2}
-		sed "s/>/>racon_2_/g" -i {output.corrected2}
+		minimap2 -t {threads} {output.corrected1} {input.nanopore} > {output.overlap2} 2> {log.round2:q}
+		racon -m 8 -x -6 -g -8 -w 500 -t {threads}  {input.nanopore} {output.overlap2} {output.corrected1} > {output.corrected2} 2>> {log.round2:q}
+		if [ "{params.preserve_flye_names}" != "True" ]; then
+			sed "s/>/>racon_2_/g" -i {output.corrected2}
+		fi
 		"""
 
 

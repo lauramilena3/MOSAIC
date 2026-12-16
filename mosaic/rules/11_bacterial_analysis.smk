@@ -215,7 +215,7 @@ rule taxonomy_binning:
 
 rule taxonomy_binning_assembly:
 	input:
-		racoon_assembly=expand(dirs_dict["ASSEMBLY_DIR"] + "/racon_{sample_nanopore}_contigs_2_"+ LONG_ASSEMBLER + ".{sampling}.fasta", sample_nanopore=NANOPORE_SAMPLES, sampling=SAMPLING_TYPE),
+		assemblies=expand(nanopore_final_assembly(), sample=NANOPORE_SAMPLES, sampling=SAMPLING_TYPE),
 		gtdbtk_db=(config['gtdbtk_db']),
 	output:
 		GTDB_outdir=directory(dirs_dict["ASSEMBLY_DIR"] + "/assembly_racon_microbial_GTDB-Tk"),
@@ -231,7 +231,7 @@ rule taxonomy_binning_assembly:
 	shell:
 		"""
 		mkdir {output.GTDB_outdir}/input_assemblies
-		cp {input.racoon_assembly} {output.GTDB_outdir}/input_assemblies
+		cp {input.assemblies} {output.GTDB_outdir}/input_assemblies
 		conda env config vars set GTDBTK_DATA_PATH={input.gtdbtk_db}/release214/
 		gtdbtk classify_wf --genome_dir {output.GTDB_outdir}/input_assemblies/ --out_dir {output.GTDB_outdir} --cpus {threads} --mash_db {params.mash_outdir} --extension fasta
 		"""
@@ -263,7 +263,7 @@ rule DRAM_microbial_annotation:
 def input_taxonomy_gtdbtk_bacteria_all(wildcards):
 	input_list=[]
 	if NANOPORE & (NANOPORE_ONLY):
-		input_list.extend(expand(dirs_dict["ASSEMBLY_DIR"] + "/racon_{sample}_contigs_2_"+ LONG_ASSEMBLER + ".{sampling}.fasta", sample=NANOPORE_SAMPLES, sampling=wildcards.sampling))
+		input_list.extend(expand(nanopore_final_assembly(), sample=nanopore_analysis_samples(wildcards), sampling=wildcards.sampling))
 	if NANOPORE & (not NANOPORE_ONLY) & PAIRED:
 		input_list.extend(expand(dirs_dict["ASSEMBLY_DIR"] + "/{sample}_"+ LONG_ASSEMBLER +"_corrected_scaffolds_pilon.{sampling}.fasta", sample=NANOPORE_SAMPLES, sampling=wildcards.sampling))
 	if PACBIO & (PACBIO_ONLY):
@@ -291,7 +291,8 @@ rule taxonomy_gtdbtk_bacteria:
 	threads: 64
 	shell:
 		"""
-		mkdir -p {output.GTDB_temp}
+		rm -rf {output.GTDB_temp:q}
+		mkdir -p {output.GTDB_temp:q}
 		for assembly in {input.assemblies}; do sample=$(basename "$assembly" .fasta); cp "$assembly" {output.GTDB_temp}/"$sample".fasta; done
 		export GTDBTK_DATA_PATH={input.gtdbtk_db}/release214/
 		gtdbtk classify_wf --genome_dir {output.GTDB_temp} --out_dir {output.GTDB_outdir} --cpus {threads} --mash_db {params.mash_outdir} --extension fasta
@@ -465,7 +466,7 @@ rule defense_finder:
 def input_estimateBacterialGenomeCompletness(wildcards):
 	input_list=[]
 	if NANOPORE & (NANOPORE_ONLY):
-		return(dirs_dict["ASSEMBLY_DIR"] + "/racon_{sample}_contigs_2_"+ LONG_ASSEMBLER + ".{sampling}.fasta")
+		return nanopore_final_assembly()
 	if NANOPORE & (not NANOPORE_ONLY) & PAIRED:
 		return(dirs_dict["ASSEMBLY_DIR"] + "/{sample}_"+ LONG_ASSEMBLER +"_corrected_scaffolds_pilon.{sampling}.fasta")
 	if PACBIO & (PACBIO_ONLY):
@@ -625,6 +626,9 @@ rule sourmash_gather_microbial_isolate:
 		"""
 
 
+# GTDB RS226 provides ranks through species, not strain. Keep tax genome's
+# default containment-based classification so weaker matches can stop at genus
+# or a higher rank rather than forcing a species/strain assignment.
 rule sourmash_tax_microbial_isolate:
 	input:
 		gather=(dirs_dict["ASSEMBLY_DIR"] + "/{sample}_{sampling}_gather_sourmash.csv"),
@@ -644,7 +648,7 @@ rule sourmash_tax_microbial_isolate:
 	shell:
 		"""
 		sourmash tax genome --gather-csv {input.gather} -t {input.sourmash_tax}  -o {params.name}\
-			--output-dir {params.outdir} -F csv_summary --rank strain
+			--output-dir {params.outdir} -F csv_summary
 		"""
 
 
@@ -727,7 +731,7 @@ rule sourmash_tax_pacbio:
 	shell:
 		"""
 		sourmash tax genome --gather-csv {input.gather} -t {input.sourmash_tax}  -o {params.name}\
-			--output-dir {params.outdir} -F csv_summary --rank strain
+			--output-dir {params.outdir} -F csv_summary
 		"""
 
 rule single_fasta_pacbio_hybrid:
@@ -809,12 +813,12 @@ rule sourmash_tax_pacbio_hybrid:
 	shell:
 		"""
 		sourmash tax genome --gather-csv {input.gather} -t {input.sourmash_tax}  -o {params.name}\
-			--output-dir {params.outdir} -F csv_summary --rank strain
+			--output-dir {params.outdir} -F csv_summary
 		"""
 
 rule sourmash_sketch_nanopore_only_bacteria:
 	input:
-		fasta=dirs_dict["ASSEMBLY_DIR"] + "/racon_{sample}_contigs_2_"+ LONG_ASSEMBLER + ".{sampling}.fasta"
+		fasta=nanopore_final_assembly()
 	output:
 		sketch=temp(dirs_dict["ASSEMBLY_DIR"] + "/{sample}_{sampling}_nanopore_sourmash.sig.zip")
 	conda:
@@ -861,11 +865,11 @@ rule sourmash_tax_nanopore_only_bacteria:
 	threads: 4
 	shell:
 		"""
-		sourmash tax genome --gather-csv {input.gather} -t {input.sourmash_tax} -o {params.name} --output-dir {params.outdir} -F csv_summary --rank strain
+		sourmash tax genome --gather-csv {input.gather} -t {input.sourmash_tax} -o {params.name} --output-dir {params.outdir} -F csv_summary
 		"""
 def input_bakta_assembly(wildcards):
 	if NANOPORE & NANOPORE_ONLY:
-		return(dirs_dict["ASSEMBLY_DIR"] + "/racon_{sample}_contigs_2_"+ LONG_ASSEMBLER + ".{sampling}.fasta")
+		return nanopore_final_assembly()
 	if NANOPORE & (not NANOPORE_ONLY) & PAIRED:
 		return(dirs_dict["ASSEMBLY_DIR"] + "/{sample}_"+ LONG_ASSEMBLER +"_corrected_scaffolds_pilon.{sampling}.fasta")
 	if PACBIO & PACBIO_ONLY:
@@ -948,5 +952,5 @@ rule sourmash_tax_nanopore_hybrid_bacteria:
     threads: 4
     shell:
         """
-        sourmash tax genome --gather-csv {input.gather} -t {input.sourmash_tax} -o {params.name} --output-dir {params.outdir} -F csv_summary --rank strain
+        sourmash tax genome --gather-csv {input.gather} -t {input.sourmash_tax} -o {params.name} --output-dir {params.outdir} -F csv_summary
         """

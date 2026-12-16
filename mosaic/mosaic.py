@@ -88,6 +88,7 @@ PRESETS: Dict[str, Dict[str, object]] = {
         "microbial": True,
         "sourmash_clean_reads": False,
         "remove_euk": False,
+        "medaka_bacteria": True,
     },
     "fungi_isolate": {
         **DEFAULT_FLAGS,

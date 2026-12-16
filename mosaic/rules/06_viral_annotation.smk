@@ -140,7 +140,7 @@ rule lifestyle_bacphlip:
 
 rule estimateGenomeCompletness_long:
 	input:
-		positive_contigs=dirs_dict["VIRAL_DIR"]+ "/{sample}_"+ LONG_ASSEMBLER + "_" + VIRAL_CONTIGS_BASE + ".{sampling}.fasta",
+		positive_contigs=dirs_dict["VIRAL_DIR"]+ "/{sample}_long_" + VIRAL_CONTIGS_BASE + ".{sampling}.fasta",
 		checkv_db=(config['checkv_db']),
 	output:
 		quality_summary=dirs_dict["vOUT_DIR"] + "/nanopore_{sample}_" + LONG_ASSEMBLER + "_checkV_{sampling}/quality_summary.tsv",

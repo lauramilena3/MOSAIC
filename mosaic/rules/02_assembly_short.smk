@@ -134,7 +134,7 @@ rule shortReadAsemblySpadesPE:
 def input_Quast(wildcards):
 	input_list=[]
 	if NANOPORE & NANOPORE_ONLY:
-		input_list.extend(expand(dirs_dict["ASSEMBLY_DIR"] + "/racon_{sample}_contigs_2_" + LONG_ASSEMBLER + ".{sampling}.fasta", sample=NANOPORE_SAMPLES, sampling=wildcards.sampling))
+		input_list.extend(expand(nanopore_final_assembly(), sample=nanopore_analysis_samples(wildcards), sampling=wildcards.sampling))
 	if NANOPORE & (not NANOPORE_ONLY) & PAIRED:
 		input_list.extend(expand(dirs_dict["ASSEMBLY_DIR"] + "/{sample}_" + LONG_ASSEMBLER + "_corrected_scaffolds_pilon.{sampling}.fasta", sample=NANOPORE_SAMPLES, sampling=wildcards.sampling))
 	if PACBIO & PACBIO_ONLY:

@@ -110,9 +110,14 @@ pacbio_min_quality: 20
 nanopore_quality: 10
 nanopore_minlen: 1000
 nanopore_maxlen: 10000000
-nanopore_headcrop: 50
-nanopore_tailcrop: 50
-medaka_model: "r941_min_high_g360" # r1041_e82_400bps_sup_g615
+nanopore_headcrop: 0 # additional fixed trimming after Porechop adapter removal
+nanopore_tailcrop: 0
+medaka_model: "auto" # infer the model from the basecaller recorded in the reads
+medaka_bacteria: False # nanopore_bacteria enables the bacterial methylation model
+medaka_rounds: null # automatic: 1 for Nanopore-only; 2 for Nanopore + Illumina; override with an integer
+medaka_threads: 8
+run_bacterial_analysis: False # CheckM, GTDB-Tk, Bakta, geNomad and bacterial reports
+skip_failed_assemblies: null # automatic for Nanopore-only bacterial Flye; False restores strict failure
 contaminants_taxid: 2759 # metazoa and plants "33208 33090"
 remove_euk: True # set to False to calculate Kraken euk contamination without removing those reads
 

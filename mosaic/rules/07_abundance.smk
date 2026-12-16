@@ -1032,7 +1032,7 @@ rule extract_mapped_reads:
 
 def input_long_read_coverage_assembly(wildcards):
 	if NANOPORE & NANOPORE_ONLY:
-		return(dirs_dict["ASSEMBLY_DIR"] + "/racon_{sample}_contigs_2_"+ LONG_ASSEMBLER + ".{sampling}.fasta")
+		return nanopore_final_assembly()
 	if NANOPORE & (not NANOPORE_ONLY) & PAIRED:
 		return(dirs_dict["ASSEMBLY_DIR"] + "/{sample}_"+ LONG_ASSEMBLER +"_corrected_scaffolds_pilon.{sampling}.fasta")
 	if PACBIO & PACBIO_ONLY:

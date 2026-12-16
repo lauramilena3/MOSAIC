@@ -147,6 +147,18 @@ These modes are also available through the wrapper:
 | `pacbio_fungi` | `assembly_pacbio_only_fungi` | PacBio | `fungi_isolate` |
 | `hybrid_pacbio_fungi` | `assembly_pacbio_hybrid_fungi` | Illumina plus PacBio | `fungi_isolate` |
 
+For Nanopore bacterial assemblies, `run_bacterial_analysis=False` stops after
+QC and polishing. Set it to `True` to also run the bacterial annotation and
+quality reports. Nanopore-only modes use one Medaka round by default, with its
+polished assembly used throughout downstream analyses. Racon is retained in the
+Nanopore–Illumina hybrid chain, which still defaults to two Medaka rounds.
+Each configured Medaka round's FASTA and log are saved.
+Nanopore-only bacterial runs record Flye assembly outcomes in
+`03_CONTIGS/assembly_status.tot.tsv`. Samples producing no assembly stay in the
+reports while successful samples continue through downstream analysis.
+Unexpected tool errors still fail their jobs.
+See [Nanopore bacterial assembly](mosaic/docs/nanopore_assembly.md).
+
 ## Stage Modes
 
 Stage modes run a section of the viral metagenome workflow by default, but can

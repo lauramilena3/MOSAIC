@@ -201,9 +201,9 @@ rule report_assembly_circularity:
 
 def input_genomad_viral_id_long(wildcards):
 	if NANOPORE and NANOPORE_ONLY:
-		return dirs_dict["ASSEMBLY_DIR"] + "/medaka_polished_{sample}_contigs_" + LONG_ASSEMBLER + ".{sampling}.fasta"
+		return nanopore_final_assembly()
 	if NANOPORE and (not NANOPORE_ONLY) and PAIRED:
-		return dirs_dict["ASSEMBLY_DIR"] + "/{sample}_" + LONG_ASSEMBLER + "_corrected_scaffolds_pilon.{sampling}.fasta"
+		return nanopore_final_assembly()
 	if PACBIO and PACBIO_ONLY:
 		return dirs_dict["ASSEMBLY_DIR"] + "/{sample}_contigs_" + LONG_ASSEMBLER_PACBIO + ".{sampling}.fasta"
 	if PACBIO and PACBIO_HYBRID:

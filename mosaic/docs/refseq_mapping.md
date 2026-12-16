@@ -122,8 +122,9 @@ descriptions and fallback names. Missing NCBI annotations remain blank rather
 than being guessed. Genome-type plots are made only if RNA/DNA data are returned.
 
 `07_RefSeq_detection.py.ipynb` reads the two per-sample CoverM files, optional
-gzipped base-coverage files and the existing raw RPKM, count, breadth and
-mean-depth matrices. Without per-base exports, positional diagnostic columns
+gzipped base-coverage files, cleaned-read counts, filtered alignment statistics,
+and the existing raw RPKM, count, breadth and mean-depth matrices.
+Without per-base exports, positional diagnostic columns
 are empty rather than zero; detection calls still use the CoverM summaries. It
 creates one row for every accession/sample, including zero hits. A high-confidence
 call passes the existing >5,000 covered bases for genomes >=6,667 bp or >75%
@@ -135,12 +136,42 @@ also ambiguous. The control library's high-confidence/candidate evidence is
 reported separately as potential contamination. All
 thresholds and the enrichment pseudocount have named `refseq_*` config keys.
 
-The five `RefSeqViral_detection_*` / `RefSeqViral_detected_*` TSV outputs
+The six `RefSeqViral_detection_*` / `RefSeqViral_detected_*` TSV outputs
 are in `06_MAPPING/REFSEQ_VIRAL`. PNG and SVG figures are in
 `FIGURES_AND_TABLES/07_RefSeq_detection`; the executed notebook is in
 `NOTEBOOKS/07_RefSeq_detection.py.ipynb`. Scatterplots include mapped-read
 evidence; heatmaps show high-confidence/candidate accessions, limited to the
 configured top accessions. The TSVs are not truncated.
+
+### Read recruitment
+
+The detection tables include `input_read_count`, `mapped_read_percent` and
+`unique_mapped_read_percent`. Percentages divide each reference's count by all
+cleaned reads supplied to RefSeq mapping, including those that do not map.
+R1 and R2 count separately. Isolate-mode denominators also include the orphan
+reads supplied to mapping. These percentages use the full cleaned read set,
+not a 2M subset or the adjusted RPKM denominator.
+
+Two additional files are saved in `06_MAPPING/REFSEQ_VIRAL/`:
+
+- `RefSeqViral_read_mapping_summary_tot.tsv`: one row per sample, with input
+  reads, primary mapped reads, total mapped percentage, counts/percentages by
+  reference detection class, and a high-confidence/candidate subtotal.
+- `RefSeqViral_mapped_read_percent_tot.tsv`: accession-by-sample percentages
+  for every RefSeq reference.
+
+Total recruitment includes weak and ambiguous signals passing the alignment
+filters. Primary alignment counts avoid counting alternative alignments more
+than once. Detection-class subtotals group reads by the reference's classification;
+they do not independently classify individual reads.
+
+The notebook displays a four-decimal summary table, a stacked recruitment
+barplot and a per-reference percentage heatmap. The NC has a separate barplot
+panel and y-axis scale and is excluded from the non-control arithmetic mean.
+The heatmap retains the existing reference selection, length ordering and star
+annotations. Square-root colour scaling improves visibility of small values;
+the colour bar reports actual percentages. Both new plots are saved as PNG
+and SVG alongside the existing figures.
 
 ## Tests
 
