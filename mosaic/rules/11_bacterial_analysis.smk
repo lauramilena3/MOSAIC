@@ -648,7 +648,7 @@ rule sourmash_tax_microbial_isolate:
 	shell:
 		"""
 		sourmash tax genome --gather-csv {input.gather} -t {input.sourmash_tax}  -o {params.name}\
-			--output-dir {params.outdir} -F csv_summary
+			--output-dir {params.outdir} -F csv_summary --rank species
 		"""
 
 
@@ -731,7 +731,7 @@ rule sourmash_tax_pacbio:
 	shell:
 		"""
 		sourmash tax genome --gather-csv {input.gather} -t {input.sourmash_tax}  -o {params.name}\
-			--output-dir {params.outdir} -F csv_summary
+			--output-dir {params.outdir} -F csv_summary --rank species
 		"""
 
 rule single_fasta_pacbio_hybrid:
@@ -813,7 +813,7 @@ rule sourmash_tax_pacbio_hybrid:
 	shell:
 		"""
 		sourmash tax genome --gather-csv {input.gather} -t {input.sourmash_tax}  -o {params.name}\
-			--output-dir {params.outdir} -F csv_summary
+			--output-dir {params.outdir} -F csv_summary --rank species
 		"""
 
 rule sourmash_sketch_nanopore_only_bacteria:
@@ -865,7 +865,7 @@ rule sourmash_tax_nanopore_only_bacteria:
 	threads: 4
 	shell:
 		"""
-		sourmash tax genome --gather-csv {input.gather} -t {input.sourmash_tax} -o {params.name} --output-dir {params.outdir} -F csv_summary
+		sourmash tax genome --gather-csv {input.gather} -t {input.sourmash_tax} -o {params.name} --output-dir {params.outdir} -F csv_summary --rank species
 		"""
 def input_bakta_assembly(wildcards):
 	if NANOPORE & NANOPORE_ONLY:
@@ -900,7 +900,7 @@ rule annotate_bakta:
 	threads: 8
 	shell:
 		"""
-		bakta --db {input.db} --threads {threads} --prefix {params.prefix} --output {output.outdir} --force {input.assembly}
+		bakta --db {input.db}/db --threads {threads} --prefix {params.prefix} --output {output.outdir} --force {input.assembly}
 		"""
 
 rule sourmash_sketch_nanopore_hybrid_bacteria:
@@ -952,5 +952,5 @@ rule sourmash_tax_nanopore_hybrid_bacteria:
     threads: 4
     shell:
         """
-        sourmash tax genome --gather-csv {input.gather} -t {input.sourmash_tax} -o {params.name} --output-dir {params.outdir} -F csv_summary
+        sourmash tax genome --gather-csv {input.gather} -t {input.sourmash_tax} -o {params.name} --output-dir {params.outdir} -F csv_summary --rank species
         """
