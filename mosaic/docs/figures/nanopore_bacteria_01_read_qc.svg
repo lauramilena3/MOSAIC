@@ -1,0 +1,212 @@
+<?xml version="1.0" encoding="utf-8" standalone="no"?>
+<!DOCTYPE svg PUBLIC "-//W3C//DTD SVG 1.1//EN"
+  "http://www.w3.org/Graphics/SVG/1.1/DTD/svg11.dtd">
+<svg xmlns:xlink="http://www.w3.org/1999/xlink" width="864pt" height="312pt" viewBox="0 0 864 312" xmlns="http://www.w3.org/2000/svg" version="1.1">
+ <metadata>
+  <rdf:RDF xmlns:dc="http://purl.org/dc/elements/1.1/" xmlns:cc="http://creativecommons.org/ns#" xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#">
+   <cc:Work>
+    <dc:type rdf:resource="http://purl.org/dc/dcmitype/StillImage"/>
+    <dc:format>image/svg+xml</dc:format>
+    <dc:creator>
+     <cc:Agent>
+      <dc:title>Matplotlib v3.10.8, https://matplotlib.org/</dc:title>
+     </cc:Agent>
+    </dc:creator>
+   </cc:Work>
+  </rdf:RDF>
+ </metadata>
+ <defs>
+  <style type="text/css">*{stroke-linejoin: round; stroke-linecap: butt}</style>
+ </defs>
+ <g id="figure_1">
+  <g id="patch_1">
+   <path d="M 0 312
+L 864 312
+L 864 0
+L 0 0
+z
+" style="fill: #ffffff"/>
+  </g>
+  <g id="axes_1">
+   <g id="patch_2">
+    <path d="M 35.52 76.8
+L 266.88 76.8
+Q 273.6 76.8 273.6 83.52
+L 273.6 137.76
+Q 273.6 144.48 266.88 144.48
+L 35.52 144.48
+Q 28.8 144.48 28.8 137.76
+L 28.8 83.52
+Q 28.8 76.8 35.52 76.8
+z
+" clip-path="url(#p3ca3507f59)" style="fill: #ffffff; stroke: #3a72ed; stroke-width: 1.1; stroke-linejoin: miter"/>
+   </g>
+   <g id="patch_3">
+    <path d="M 316.32 76.8
+L 547.68 76.8
+Q 554.4 76.8 554.4 83.52
+L 554.4 137.76
+Q 554.4 144.48 547.68 144.48
+L 316.32 144.48
+Q 309.6 144.48 309.6 137.76
+L 309.6 83.52
+Q 309.6 76.8 316.32 76.8
+z
+" clip-path="url(#p3ca3507f59)" style="fill: #ffffff; stroke: #3a72ed; stroke-width: 1.1; stroke-linejoin: miter"/>
+   </g>
+   <g id="patch_4">
+    <path d="M 597.12 76.8
+L 828.48 76.8
+Q 835.2 76.8 835.2 83.52
+L 835.2 137.76
+Q 835.2 144.48 828.48 144.48
+L 597.12 144.48
+Q 590.4 144.48 590.4 137.76
+L 590.4 83.52
+Q 590.4 76.8 597.12 76.8
+z
+" clip-path="url(#p3ca3507f59)" style="fill: #ffffff; stroke: #3a72ed; stroke-width: 1.1; stroke-linejoin: miter"/>
+   </g>
+   <g id="patch_5">
+    <path d="M 273.6 110.64
+Q 290.099268 110.64 305.033288 110.64
+" clip-path="url(#p3ca3507f59)" style="fill: none; stroke: #3a72ed; stroke-width: 1.4; stroke-linecap: round"/>
+    <path d="M 299.433288 107.84
+L 305.033288 110.64
+L 299.433288 113.44
+z
+" clip-path="url(#p3ca3507f59)" style="fill: #3a72ed; stroke: #3a72ed; stroke-width: 1.4; stroke-linecap: round"/>
+   </g>
+   <g id="patch_6">
+    <path d="M 554.4 110.64
+Q 570.899268 110.64 585.833288 110.64
+" clip-path="url(#p3ca3507f59)" style="fill: none; stroke: #3a72ed; stroke-width: 1.4; stroke-linecap: round"/>
+    <path d="M 580.233288 107.84
+L 585.833288 110.64
+L 580.233288 113.44
+z
+" clip-path="url(#p3ca3507f59)" style="fill: #3a72ed; stroke: #3a72ed; stroke-width: 1.4; stroke-linecap: round"/>
+   </g>
+   <g id="patch_7">
+    <path d="M 597.12 188.16
+L 828.48 188.16
+Q 835.2 188.16 835.2 194.88
+L 835.2 249.12
+Q 835.2 255.84 828.48 255.84
+L 597.12 255.84
+Q 590.4 255.84 590.4 249.12
+L 590.4 194.88
+Q 590.4 188.16 597.12 188.16
+z
+" clip-path="url(#p3ca3507f59)" style="fill: #ffffff; stroke: #526277; stroke-width: 1.1; stroke-linejoin: miter"/>
+   </g>
+   <g id="patch_8">
+    <path d="M 712.8 144.48
+Q 712.8 164.820366 712.8 183.595485
+" clip-path="url(#p3ca3507f59)" style="fill: none; stroke: #526277; stroke-width: 1.4; stroke-linecap: round"/>
+    <path d="M 715.6 177.995485
+L 712.8 183.595485
+L 710 177.995485
+z
+" clip-path="url(#p3ca3507f59)" style="fill: #526277; stroke: #526277; stroke-width: 1.4; stroke-linecap: round"/>
+   </g>
+   <g id="patch_9">
+    <path d="M 35.52 188.16
+L 547.68 188.16
+Q 554.4 188.16 554.4 194.88
+L 554.4 249.12
+Q 554.4 255.84 547.68 255.84
+L 35.52 255.84
+Q 28.8 255.84 28.8 249.12
+L 28.8 194.88
+Q 28.8 188.16 35.52 188.16
+z
+" clip-path="url(#p3ca3507f59)" style="fill: #ffffff; stroke: #3a72ed; stroke-width: 1.1; stroke-linejoin: miter"/>
+   </g>
+   <g id="line2d_1">
+    <path d="M 36 85.92
+L 36 135.36
+" clip-path="url(#p3ca3507f59)" style="fill: none; stroke: #3a72ed; stroke-width: 3; stroke-linecap: round"/>
+   </g>
+   <g id="line2d_2">
+    <path d="M 316.8 85.92
+L 316.8 135.36
+" clip-path="url(#p3ca3507f59)" style="fill: none; stroke: #3a72ed; stroke-width: 3; stroke-linecap: round"/>
+   </g>
+   <g id="line2d_3">
+    <path d="M 597.6 85.92
+L 597.6 135.36
+" clip-path="url(#p3ca3507f59)" style="fill: none; stroke: #3a72ed; stroke-width: 3; stroke-linecap: round"/>
+   </g>
+   <g id="line2d_4">
+    <path d="M 597.6 197.28
+L 597.6 246.72
+" clip-path="url(#p3ca3507f59)" style="fill: none; stroke: #526277; stroke-width: 3; stroke-linecap: round"/>
+   </g>
+   <g id="line2d_5">
+    <path d="M 36 197.28
+L 36 246.72
+" clip-path="url(#p3ca3507f59)" style="fill: none; stroke: #3a72ed; stroke-width: 3; stroke-linecap: round"/>
+   </g>
+   <g id="text_1">
+    <text style="font-weight: 700; font-size: 16.32px; font-family: 'DejaVu Sans'; text-anchor: start; fill: #172b4d" x="28.8" y="29.20065" transform="rotate(-0 28.8 29.20065)">01 / READ QC</text>
+   </g>
+   <g id="text_2">
+    <text style="font-size: 11.04px; font-family: 'DejaVu Sans'; text-anchor: start; fill: #526277" x="28.8" y="50.628675" transform="rotate(-0 28.8 50.628675)">Identify samples and generate pre-cleaning read reports</text>
+   </g>
+   <g id="text_3">
+    <text style="font-weight: 700; font-size: 12.96px; font-family: 'DejaVu Sans'; text-anchor: start; fill: #3a72ed" x="44.16" y="95.287575" transform="rotate(-0 44.16 95.287575)">Raw Nanopore reads</text>
+   </g>
+   <g id="text_4">
+    <text style="font-size: 10.56px; font-family: 'DejaVu Sans'; text-anchor: start; fill: #172b4d" x="44.16" y="114.10395" transform="rotate(-0 44.16 114.10395)">Basecalled and demultiplexed</text>
+   </g>
+   <g id="text_5">
+    <text style="font-size: 10.56px; font-family: 'DejaVu Sans'; text-anchor: start; fill: #172b4d" x="44.16" y="128.98395" transform="rotate(-0 44.16 128.98395)">One compressed FASTQ per sample</text>
+   </g>
+   <g id="text_6">
+    <text style="font-weight: 700; font-size: 12.96px; font-family: 'DejaVu Sans'; text-anchor: start; fill: #3a72ed" x="324.96" y="95.287575" transform="rotate(-0 324.96 95.287575)">Sample discovery</text>
+   </g>
+   <g id="text_7">
+    <text style="font-size: 10.56px; font-family: 'DejaVu Sans'; text-anchor: start; fill: #172b4d" x="324.96" y="114.10395" transform="rotate(-0 324.96 114.10395)">Prefix becomes the sample ID</text>
+   </g>
+   <g id="text_8">
+    <text style="font-size: 10.56px; font-family: 'DejaVu Sans'; text-anchor: start; fill: #172b4d" x="324.96" y="128.98395" transform="rotate(-0 324.96 128.98395)">Suffix: _nanopore.fastq.gz</text>
+   </g>
+   <g id="text_9">
+    <text style="font-weight: 700; font-size: 12.96px; font-family: 'DejaVu Sans'; text-anchor: start; fill: #3a72ed" x="605.76" y="95.287575" transform="rotate(-0 605.76 95.287575)">Read statistics</text>
+   </g>
+   <g id="text_10">
+    <text style="font-size: 10.56px; font-family: 'DejaVu Sans'; text-anchor: start; fill: #172b4d" x="605.76" y="114.10395" transform="rotate(-0 605.76 114.10395)">nanoQC: sequence quality</text>
+   </g>
+   <g id="text_11">
+    <text style="font-size: 10.56px; font-family: 'DejaVu Sans'; text-anchor: start; fill: #172b4d" x="605.76" y="128.98395" transform="rotate(-0 605.76 128.98395)">NanoStat: read lengths and yield</text>
+   </g>
+   <g id="text_12">
+    <text style="font-weight: 700; font-size: 12.96px; font-family: 'DejaVu Sans'; text-anchor: start; fill: #526277" x="605.76" y="206.647575" transform="rotate(-0 605.76 206.647575)">Pre-QC reports</text>
+   </g>
+   <g id="text_13">
+    <text style="font-size: 10.56px; font-family: 'DejaVu Sans'; text-anchor: start; fill: #172b4d" x="605.76" y="225.46395" transform="rotate(-0 605.76 225.46395)">01_QC/ : per-sample reports</text>
+   </g>
+   <g id="text_14">
+    <text style="font-size: 10.56px; font-family: 'DejaVu Sans'; text-anchor: start; fill: #172b4d" x="605.76" y="240.34395" transform="rotate(-0 605.76 240.34395)">Raw FASTQ statistics</text>
+   </g>
+   <g id="text_15">
+    <text style="font-weight: 700; font-size: 12.96px; font-family: 'DejaVu Sans'; text-anchor: start; fill: #3a72ed" x="44.16" y="206.647575" transform="rotate(-0 44.16 206.647575)">Input directory</text>
+   </g>
+   <g id="text_16">
+    <text style="font-size: 10.56px; font-family: 'DejaVu Sans'; text-anchor: start; fill: #172b4d" x="44.16" y="225.46395" transform="rotate(-0 44.16 225.46395)">00_RAW_DATA/ contains the Nanopore FASTQs for all samples</text>
+   </g>
+   <g id="text_17">
+    <text style="font-size: 10.56px; font-family: 'DejaVu Sans'; text-anchor: start; fill: #172b4d" x="44.16" y="240.34395" transform="rotate(-0 44.16 240.34395)">Concatenate sequencing chunks for each barcode before running MOSAIC</text>
+   </g>
+   <g id="text_18">
+    <text style="font-size: 10.56px; font-family: 'DejaVu Sans'; text-anchor: start; fill: #526277" x="28.8" y="303.70395" transform="rotate(-0 28.8 303.70395)">MOSAIC / nanopore_bacteria · conceptual methods diagram · config.yaml defaults</text>
+   </g>
+  </g>
+ </g>
+ <defs>
+  <clipPath id="p3ca3507f59">
+   <rect x="0" y="0" width="864" height="312"/>
+  </clipPath>
+ </defs>
+</svg>
